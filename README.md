@@ -1,6 +1,6 @@
-# Figura Spinner
+# figura spinner
 
-Bryła, obrót, przekrój. Ogarnij stereometrię w 3D — bez spiny.
+bryla obrót przekrój
 
 ![Podgląd aplikacji](screenshots/preview.png)
 
