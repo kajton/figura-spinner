@@ -1,0 +1,929 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111214">
+  <title>Przestrzeń — stereometria</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111214;
+      --panel: rgba(25, 27, 30, .88);
+      --line: rgba(255, 255, 255, .13);
+      --muted: #898d94;
+      --text: #edf0f4;
+      --accent: #f2f3f5;
+      --accent-strong: #ffffff;
+      --orange: #e8ba83;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font: 13px/1.4 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      letter-spacing: .01em;
+    }
+    button, select, input { font: inherit; }
+    button, select {
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: rgba(255,255,255,.045);
+      outline: none;
+    }
+    button { cursor: pointer; transition: background .16s, border-color .16s, color .16s; }
+    button:hover, select:hover { background-color: rgba(255,255,255,.09); border-color: rgba(255,255,255,.27); }
+    button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+    button.active { color: var(--accent); border-color: rgba(255,255,255,.4); background: rgba(255,255,255,.1); }
+    select { width: 100%; padding: 9px 10px; appearance: none; }
+    option { background: #202226; color: var(--text); }
+    input[type="range"] { width: 100%; accent-color: var(--accent-strong); cursor: pointer; }
+
+    #scene { position: fixed; inset: 0; }
+    #scene canvas { display: block; width: 100%; height: 100%; }
+    .topbar {
+      position: fixed; top: 18px; left: 20px; right: 20px; z-index: 3;
+      display: flex; align-items: center; justify-content: space-between; pointer-events: none;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; color: #d7dadf; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
+    .brand-mark { width: 8px; height: 8px; border: 1px solid var(--accent); transform: rotate(45deg); }
+    .top-actions, .camera-actions { display: flex; gap: 6px; pointer-events: auto; }
+    .top-actions button, .camera-actions button, .panel-toggle {
+      min-width: 34px; height: 32px; padding: 0 9px; color: #c5c8cd;
+      background: rgba(23,25,28,.76); backdrop-filter: blur(12px);
+    }
+    .camera-actions { position: fixed; top: 62px; right: 20px; z-index: 3; }
+    .camera-actions button { min-width: 35px; font-size: 11px; }
+    #panel {
+      position: fixed; top: 60px; bottom: 20px; left: 16px; z-index: 4;
+      width: 232px; max-height: calc(100vh - 80px); overflow: auto;
+      border: 1px solid var(--line); border-radius: 10px;
+      background: var(--panel); backdrop-filter: blur(18px);
+      box-shadow: 0 10px 40px rgba(0,0,0,.24);
+      transition: transform .22s ease, opacity .22s ease;
+      scrollbar-width: thin; scrollbar-color: #484b50 transparent;
+    }
+    #panel.hidden { transform: translateX(calc(-100% - 20px)); opacity: 0; pointer-events: none; }
+    .panel-head { padding: 15px 14px 11px; border-bottom: 1px solid var(--line); }
+    .panel-title { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; }
+    .panel-title span { color: var(--muted); font-size: 10px; font-weight: 400; letter-spacing: .04em; }
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding-top: 12px; }
+    .tab { height: 28px; padding: 0 2px; border-color: transparent; background: transparent; color: #999da4; font-size: 10px; }
+    .tab.active { color: var(--accent); background: rgba(255,255,255,.1); }
+    .panel-body { padding: 14px; }
+    .field { margin-bottom: 15px; }
+    .field:last-child { margin-bottom: 0; }
+    .label-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7px; color: #c7cbd1; font-size: 11px; }
+    .value { color: var(--accent); font-variant-numeric: tabular-nums; }
+    .hint { margin-top: 6px; color: var(--muted); font-size: 10px; }
+    .button-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .button-row.three { grid-template-columns: repeat(3, 1fr); }
+    .control-button { min-height: 31px; padding: 5px 8px; font-size: 11px; }
+    .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .preset-grid button { min-height: 35px; padding: 5px; font-size: 10px; }
+    .divider { height: 1px; margin: 13px 0; background: var(--line); }
+    .toggle-line { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 12px 0; color: #c6c9ce; font-size: 11px; }
+    .switch { appearance: none; width: 30px; height: 17px; margin: 0; border: 1px solid var(--line); border-radius: 20px; background: #34373c; cursor: pointer; transition: .18s; }
+    .switch:before { content: ""; display: block; width: 11px; height: 11px; margin: 2px; border-radius: 50%; background: #a4a8ae; transition: .18s; }
+    .switch:checked { background: rgba(255,255,255,.85); border-color: var(--accent-strong); }
+    .switch:checked:before { transform: translateX(12px); background: #17191c; }
+    .stats {
+      position: fixed; right: 20px; bottom: 18px; z-index: 3;
+      display: flex; gap: 17px; padding: 8px 11px;
+      border: 1px solid var(--line); border-radius: 7px;
+      background: rgba(20,22,25,.75); backdrop-filter: blur(12px);
+      color: #b7bbc1; font-size: 10px; font-variant-numeric: tabular-nums;
+      pointer-events: none;
+    }
+    .stats b { margin-left: 4px; color: #edf0f4; font-weight: 500; }
+    .status {
+      position: fixed; left: 50%; bottom: 20px; z-index: 3; transform: translateX(-50%);
+      max-width: min(60vw, 460px); padding: 7px 10px; color: #c4c8ce;
+      border: 1px solid var(--line); border-radius: 7px; background: rgba(20,22,25,.74);
+      backdrop-filter: blur(12px); font-size: 10px; text-align: center;
+      opacity: 0; transition: opacity .2s; pointer-events: none;
+    }
+    .status.show { opacity: 1; }
+    #panelToggle { position: fixed; top: 62px; left: 16px; z-index: 5; display: none; }
+    .section { display: none; }
+    .section.active { display: block; }
+    .disabled { opacity: .43; pointer-events: none; }
+    @media (max-width: 600px) {
+      .topbar { top: 12px; left: 12px; right: 12px; }
+      .camera-actions { top: 52px; right: 12px; gap: 4px; }
+      .camera-actions button { height: 29px; padding: 0 7px; }
+      #panel { left: 10px; top: 48px; bottom: 12px; width: min(232px, calc(100vw - 20px)); }
+      #panelToggle { top: 52px; left: 12px; }
+      .stats { right: 12px; bottom: 12px; gap: 9px; padding: 7px 8px; }
+      .status { bottom: 57px; max-width: 75vw; }
+    }
+  </style>
+</head>
+<body>
+  <div id="scene" aria-label="Interaktywna scena stereometryczna"></div>
+  <header class="topbar">
+    <div class="brand"><i class="brand-mark"></i> przestrzeń <span style="color:#73777e">/</span> stereometria</div>
+    <div class="top-actions">
+      <button id="panelShortcut" title="Pokaż lub ukryj panel" aria-label="Pokaż lub ukryj panel">☰</button>
+    </div>
+  </header>
+  <div class="camera-actions">
+    <button data-camera="top" title="Widok z góry">Góra</button>
+    <button data-camera="front" title="Widok z przodu">Przód</button>
+    <button data-camera="reset" title="Reset kamery">Reset</button>
+    <button id="projectionButton" title="Zmień rodzaj rzutu">Persp.</button>
+  </div>
+  <button id="panelToggle" class="panel-toggle" aria-label="Otwórz panel">☰</button>
+
+  <aside id="panel">
+    <div class="panel-head">
+      <div class="panel-title">Pracownia <span>3D · MATURA</span></div>
+      <nav class="tabs" aria-label="Tryby">
+        <button class="tab active" data-tab="solids">Bryły</button>
+        <button class="tab" data-tab="rotate">Obrót</button>
+        <button class="tab" data-tab="tools">Narzędzia</button>
+        <button class="tab" data-tab="view">Widok</button>
+      </nav>
+    </div>
+    <div class="panel-body">
+      <section id="section-solids" class="section active">
+        <div class="field">
+          <div class="label-row"><label for="solidType">Bryła</label></div>
+          <select id="solidType">
+            <option value="tetra">Czworościan foremny</option>
+            <option value="pyr3">Ostrosłup prawidłowy · 3</option>
+            <option value="pyr4">Ostrosłup prawidłowy · 4</option>
+            <option value="pyr6">Ostrosłup prawidłowy · 6</option>
+            <option value="prism3">Graniastosłup prawidłowy · 3</option>
+            <option value="prism4">Graniastosłup prawidłowy · 4</option>
+            <option value="prism6">Graniastosłup prawidłowy · 6</option>
+            <option value="cube">Sześcian</option>
+            <option value="cuboid">Prostopadłościan</option>
+          </select>
+        </div>
+        <div class="field" id="aField">
+          <div class="label-row"><label for="aRange">Krawędź a</label><span class="value" id="aValue">3.0</span></div>
+          <input id="aRange" type="range" min="1" max="6" step=".1" value="3">
+        </div>
+        <div class="field" id="bField">
+          <div class="label-row"><label for="bRange">Krawędź b</label><span class="value" id="bValue">2.5</span></div>
+          <input id="bRange" type="range" min="1" max="6" step=".1" value="2.5">
+        </div>
+        <div class="field" id="hField">
+          <div class="label-row"><label for="hRange">Wysokość H</label><span class="value" id="hValue">3.5</span></div>
+          <input id="hRange" type="range" min="1" max="7" step=".1" value="3.5">
+        </div>
+      </section>
+
+      <section id="section-rotate" class="section">
+        <div class="field">
+          <div class="label-row"><label>Profil 2D</label></div>
+          <select id="profileType">
+            <option value="right">Trójkąt prostokątny</option>
+            <option value="iso">Trójkąt równoramienny</option>
+            <option value="rect">Prostokąt</option>
+            <option value="rightTrap">Trapez prostokątny</option>
+            <option value="isoTrap">Trapez równoramienny</option>
+            <option value="custom">Własny profil</option>
+          </select>
+        </div>
+        <div class="button-row">
+          <button id="drawMode" class="control-button">✎ Rysuj punkty</button>
+          <button id="closeProfile" class="control-button">Zamknij profil</button>
+        </div>
+        <div class="hint" id="profileHint">Kliknij bok profilu, aby ustawić oś obrotu.</div>
+        <div class="divider"></div>
+        <div class="field">
+          <div class="label-row"><label for="angleRange">Kąt obrotu</label><span class="value" id="angleValue">360°</span></div>
+          <input id="angleRange" type="range" min="0" max="360" step="1" value="360">
+        </div>
+        <div class="button-row">
+          <button id="playButton" class="control-button">▶ Obróć</button>
+          <button id="axisButton" class="control-button">↔ Oś X</button>
+        </div>
+        <div class="hint">Kliknij dwa wierzchołki profilu, by wybrać oś.</div>
+      </section>
+
+      <section id="section-tools" class="section">
+        <div class="field">
+          <div class="label-row"><label>Wybierz narzędzie</label></div>
+          <div class="preset-grid">
+            <button class="tool-button" data-tool="angle">∠ Kąt i rzut</button>
+            <button class="tool-button" data-tool="distance">↔ Odcinek</button>
+            <button class="tool-button" data-tool="section">⬡ Przekrój</button>
+            <button class="tool-button" data-tool="none">× Wyłącz</button>
+          </div>
+        </div>
+        <div id="toolReadout" class="hint">Wybierz tryb, potem klikaj wierzchołki na bryle.</div>
+      </section>
+
+      <section id="section-view" class="section">
+        <label class="toggle-line">Ukryte krawędzie <input id="hiddenEdges" class="switch" type="checkbox"></label>
+        <div class="field">
+          <div class="label-row"><label for="opacityRange">Przezroczystość ścian</label><span class="value" id="opacityValue">24%</span></div>
+          <input id="opacityRange" type="range" min="8" max="75" step="1" value="24">
+        </div>
+        <div class="divider"></div>
+        <label class="toggle-line">Pokaż etykiety <input id="labelsToggle" class="switch" type="checkbox" checked></label>
+        <div class="hint">Przeciągnij, aby obrócić · kółko, aby przybliżyć</div>
+      </section>
+    </div>
+  </aside>
+
+  <div class="stats" aria-live="polite">
+    <span>V <b id="volumeStat">—</b></span>
+    <span>Pb <b id="baseStat">—</b></span>
+    <span>Pc <b id="areaStat">—</b></span>
+  </div>
+  <div id="status" class="status"></div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module">
+    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js";
+    import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/controls/OrbitControls.js";
+
+    const root = document.querySelector("#scene");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#111214");
+    let camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .1, 200);
+    camera.up.set(0, 0, 1);
+    camera.position.set(8, -10, 8);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    root.appendChild(renderer.domElement);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = .075;
+    controls.target.set(0, 0, 1);
+
+    scene.add(new THREE.HemisphereLight(0xc8d7e2, 0x242126, 2.0));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.1);
+    keyLight.position.set(-5, -4, 10);
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0x9bdac3, .65);
+    fillLight.position.set(6, 5, 3);
+    scene.add(fillLight);
+
+    const grid = new THREE.GridHelper(16, 32, 0x41464a, 0x292c30);
+    grid.rotation.x = Math.PI / 2;
+    grid.position.z = -.02;
+    scene.add(grid);
+    const axes = new THREE.AxesHelper(1.2);
+    axes.position.set(-3.7, -3.7, 0);
+    scene.add(axes);
+
+    const solidGroup = new THREE.Group();
+    scene.add(solidGroup);
+    const overlayGroup = new THREE.Group();
+    scene.add(overlayGroup);
+    const labelGroup = new THREE.Group();
+    scene.add(labelGroup);
+    const raycaster = new THREE.Raycaster();
+    raycaster.params.Line.threshold = .12;
+    const pointer = new THREE.Vector2();
+    let activeTab = "solids";
+    let activeTool = "none";
+    let picks = [];
+    let drawing = false;
+    let profile = [];
+    let profileClosed = false;
+    let axisEdge = [0, 1];
+    let revolveGroup = null;
+    let animationFrame = 0;
+    let hiddenEdgesOn = false;
+    let surfaceOpacity = .24;
+    let solidInfo = { volume: 0, base: 0, area: 0 };
+    let vertices = [];
+    let currentKind = "solid";
+    let statusTimer;
+
+    const $ = (selector) => document.querySelector(selector);
+    const status = (text) => {
+      const el = $("#status");
+      el.textContent = text;
+      el.classList.add("show");
+      clearTimeout(statusTimer);
+      statusTimer = setTimeout(() => el.classList.remove("show"), 2400);
+    };
+    const fmt = (n, digits = 2) => Number.isFinite(n) ? n.toFixed(digits) : "—";
+    const showStats = (values) => {
+      $("#volumeStat").textContent = values.volume == null ? "—" : `${fmt(values.volume)} j³`;
+      $("#baseStat").textContent = values.base == null ? "—" : `${fmt(values.base)} j²`;
+      $("#areaStat").textContent = values.area == null ? "—" : `${fmt(values.area)} j²`;
+    };
+
+    function clearGroup(group) {
+      while (group.children.length) {
+        const child = group.children[0];
+        child.traverse?.((item) => {
+          if (item.geometry) item.geometry.dispose();
+          if (item.material) {
+            if (Array.isArray(item.material)) item.material.forEach((m) => {
+              item.material.map?.dispose();
+              m.dispose();
+            });
+            else {
+              item.material.map?.dispose();
+              item.material.dispose();
+            }
+          }
+        });
+        group.remove(child);
+      }
+    }
+    function clearSolid() {
+      clearGroup(solidGroup);
+      clearGroup(overlayGroup);
+      clearGroup(labelGroup);
+      vertices = [];
+      picks = [];
+    }
+    function faceGeometry(points) {
+      const positions = [];
+      for (let i = 1; i < points.length - 1; i++) {
+        positions.push(...points[0], ...points[i], ...points[i + 1]);
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geometry.computeVertexNormals();
+      return geometry;
+    }
+    function makePolyhedron(points, faces, baseArea) {
+      clearSolid();
+      currentKind = "solid";
+      vertices = points.map((p) => new THREE.Vector3(...p));
+      const faceMaterial = new THREE.MeshStandardMaterial({
+        color: 0x79c6a5, roughness: .48, metalness: .03,
+        transparent: true, opacity: surfaceOpacity, side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      for (const face of faces) {
+        const pts = face.map((i) => points[i]);
+        const geom = faceGeometry(pts);
+        const mesh = new THREE.Mesh(geom, faceMaterial);
+        mesh.renderOrder = 1;
+        solidGroup.add(mesh);
+        const edges = new THREE.EdgesGeometry(geom, 1);
+        const lineMat = new THREE.LineBasicMaterial({ color: 0xc3d1cb, transparent: true, opacity: .82 });
+        const lines = new THREE.LineSegments(edges, lineMat);
+        lines.userData.edges = true;
+        solidGroup.add(lines);
+      }
+      const volume = signedMeshVolume(solidGroup);
+      const area = meshArea(solidGroup);
+      solidInfo = { volume, base: baseArea, area };
+      labelVertices();
+      showStats(solidInfo);
+      frameObject(points);
+      applyHiddenEdges();
+    }
+    function signedMeshVolume(group) {
+      let total = 0;
+      group.updateMatrixWorld(true);
+      group.traverse((obj) => {
+        if (!obj.isMesh || !obj.geometry?.attributes.position) return;
+        const geometry = obj.geometry;
+        const p = geometry.attributes.position;
+        const index = geometry.index;
+        const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+        const count = index ? index.count : p.count;
+        for (let i = 0; i + 2 < count; i += 3) {
+          a.fromBufferAttribute(p, index ? index.getX(i) : i).applyMatrix4(obj.matrixWorld);
+          b.fromBufferAttribute(p, index ? index.getX(i + 1) : i + 1).applyMatrix4(obj.matrixWorld);
+          c.fromBufferAttribute(p, index ? index.getX(i + 2) : i + 2).applyMatrix4(obj.matrixWorld);
+          total += a.dot(b.clone().cross(c)) / 6;
+        }
+      });
+      return Math.abs(total);
+    }
+    function meshArea(group) {
+      let total = 0;
+      group.updateMatrixWorld(true);
+      group.traverse((obj) => {
+        if (!obj.isMesh || !obj.geometry?.attributes.position) return;
+        const geometry = obj.geometry;
+        const p = geometry.attributes.position;
+        const index = geometry.index;
+        const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+        const count = index ? index.count : p.count;
+        for (let i = 0; i + 2 < count; i += 3) {
+          a.fromBufferAttribute(p, index ? index.getX(i) : i).applyMatrix4(obj.matrixWorld);
+          b.fromBufferAttribute(p, index ? index.getX(i + 1) : i + 1).applyMatrix4(obj.matrixWorld);
+          c.fromBufferAttribute(p, index ? index.getX(i + 2) : i + 2).applyMatrix4(obj.matrixWorld);
+          total += b.clone().sub(a).cross(c.clone().sub(a)).length() / 2;
+        }
+      });
+      return total;
+    }
+    function labelVertices() {
+      clearGroup(labelGroup);
+      vertices.forEach((p, index) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 96; canvas.height = 96;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "rgba(17,19,21,.8)";
+        ctx.beginPath(); ctx.arc(48, 48, 29, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "rgba(183,228,209,.75)"; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = "#eef5f1"; ctx.font = "600 34px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(String.fromCharCode(65 + (index % 26)), 48, 49);
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
+        sprite.position.copy(p).add(new THREE.Vector3(.08, .08, .12));
+        sprite.scale.set(.34, .34, 1);
+        sprite.userData.vertexIndex = index;
+        labelGroup.add(sprite);
+      });
+      labelGroup.visible = $("#labelsToggle").checked;
+    }
+    function frameObject(points) {
+      const box = new THREE.Box3();
+      points.forEach((p) => box.expandByPoint(new THREE.Vector3(...p)));
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      controls.target.copy(center);
+      const distance = Math.max(size.x, size.y, size.z, 3) * 2.3;
+      if (camera.isPerspectiveCamera && camera.position.distanceTo(center) < 1) {
+        camera.position.set(center.x + distance, center.y - distance, center.z + distance * .7);
+      }
+      controls.update();
+    }
+    function prismFaces(n, bottomCount = n) {
+      const faces = [];
+      faces.push(Array.from({ length: n }, (_, i) => n - 1 - i));
+      faces.push(Array.from({ length: n }, (_, i) => n + i));
+      for (let i = 0; i < n; i++) faces.push([i, (i + 1) % n, (i + 1) % n + n, i + n]);
+      return faces;
+    }
+    function polygonArea(n, a) { return n * a * a / (4 * Math.tan(Math.PI / n)); }
+    function buildSolid() {
+      const type = $("#solidType").value;
+      const a = +$("#aRange").value;
+      const b = +$("#bRange").value;
+      const h = type === "cube" ? a : +$("#hRange").value;
+      $("#hField").classList.toggle("disabled", type === "cube");
+      $("#bField").classList.toggle("disabled", type !== "cuboid");
+      let points = [], faces = [], base = 0;
+      if (type === "tetra") {
+        const r = a / Math.sqrt(3);
+        points = [[0,r,0],[-a/2,-r/2,0],[a/2,-r/2,0],[0,0,Math.sqrt(2/3)*a]];
+        faces = [[0,2,1],[0,1,3],[1,2,3],[2,0,3]];
+        base = Math.sqrt(3) * a * a / 4;
+      } else if (type.startsWith("pyr")) {
+        const n = Number(type.slice(3));
+        const radius = a / (2 * Math.sin(Math.PI / n));
+        for (let i = 0; i < n; i++) {
+          const angle = 2 * Math.PI * i / n + Math.PI / 2;
+          points.push([radius * Math.cos(angle), radius * Math.sin(angle), 0]);
+        }
+        points.push([0, 0, h]);
+        faces = [Array.from({ length: n }, (_, i) => n - 1 - i)];
+        for (let i = 0; i < n; i++) faces.push([i, (i + 1) % n, n]);
+        base = polygonArea(n, a);
+      } else if (type.startsWith("prism")) {
+        const n = Number(type.slice(5));
+        const radius = a / (2 * Math.sin(Math.PI / n));
+        for (let z of [0, h]) for (let i = 0; i < n; i++) {
+          const angle = 2 * Math.PI * i / n + Math.PI / 2;
+          points.push([radius * Math.cos(angle), radius * Math.sin(angle), z]);
+        }
+        faces = prismFaces(n);
+        base = polygonArea(n, a);
+      } else {
+        const width = type === "cube" ? a : b;
+        points = [[-a/2,-width/2,0],[a/2,-width/2,0],[a/2,width/2,0],[-a/2,width/2,0],
+          [-a/2,-width/2,h],[a/2,-width/2,h],[a/2,width/2,h],[-a/2,width/2,h]];
+        faces = [[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]];
+        base = a * width;
+      }
+      makePolyhedron(points, faces, base);
+    }
+
+    function presetProfile(kind) {
+      const w = 3.2, h = 2.3;
+      if (kind === "right") return [[0,0],[w,0],[0,h]];
+      if (kind === "iso") return [[0,0],[w,0],[w/2,h]];
+      if (kind === "rect") return [[0,0],[w,0],[w,h],[0,h]];
+      if (kind === "rightTrap") return [[0,0],[w,0],[2.25,h],[0,h]];
+      if (kind === "isoTrap") return [[.55,0],[w-.55,0],[w,h],[0,h]];
+      return [];
+    }
+    function makeProfileDisplay() {
+      clearSolid();
+      clearGroup(overlayGroup);
+      clearGroup(labelGroup);
+      currentKind = "profile";
+      vertices = profile.map((p) => new THREE.Vector3(p[0], p[1], 0));
+      const pts = profile.map((p) => new THREE.Vector3(p[0], p[1], 0));
+      const lineMaterial = new THREE.LineBasicMaterial({ color: 0xc5d5cd, transparent: true, opacity: .88 });
+      if (pts.length > 1) {
+        const close = profileClosed && pts.length > 2;
+        const points = close ? [...pts, pts[0]] : pts;
+        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), lineMaterial);
+        solidGroup.add(line);
+      }
+      const dots = new THREE.Group();
+      pts.forEach((p, i) => {
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(.055, 12, 12), new THREE.MeshBasicMaterial({ color: 0xb7e4d1 }));
+        dot.position.copy(p); dot.userData.vertexIndex = i; dots.add(dot);
+      });
+      solidGroup.add(dots);
+      if (profileClosed && profile.length >= 3) {
+        profile.forEach((_, i) => {
+          const j = (i + 1) % profile.length;
+          const edge = new THREE.Line(new THREE.BufferGeometry().setFromPoints([pts[i], pts[j]]),
+            new THREE.LineDashedMaterial({ color: i === axisEdge[0] && j === axisEdge[1] ? 0xff5555 : 0x69716e, dashSize: .12, gapSize: .08 }));
+          edge.computeLineDistances();
+          overlayGroup.add(edge);
+        });
+        labelVertices();
+        $("#profileHint").textContent = `Oś: ${String.fromCharCode(65 + axisEdge[0])}–${String.fromCharCode(65 + axisEdge[1])} · kliknij bok, by zmienić`;
+      } else {
+        $("#profileHint").textContent = "Klikaj siatkę, aby dodać punkty. Zamknij profil, gdy będzie gotowy.";
+      }
+      controls.target.set(1.6, 1.2, 0);
+      camera.position.set(1.6, 1.2, 14);
+      camera.up.set(0, 1, 0);
+      controls.update();
+      showStats({ volume: null, base: null, area: null });
+      if ($("#angleRange").value > 0 && profileClosed && profile.length >= 3) buildRevolution(+$("#angleRange").value);
+    }
+    function drawProfile() {
+      profile = presetProfile($("#profileType").value);
+      profileClosed = profile.length > 0;
+      drawing = false;
+      axisEdge = [0, 1];
+      makeProfileDisplay();
+    }
+    function buildRevolution(degrees) {
+      if (!profileClosed || profile.length < 3) return;
+      clearGroup(solidGroup);
+      clearGroup(overlayGroup);
+      clearGroup(labelGroup);
+      vertices = profile.map((p) => new THREE.Vector3(p[0], p[1], 0));
+      currentKind = "revolve";
+      const axisA = profile[axisEdge[0]] || profile[0];
+      const axisB = profile[axisEdge[1]] || profile[1];
+      const origin = new THREE.Vector3(axisA[0], axisA[1], 0);
+      const axis = new THREE.Vector3(axisB[0] - axisA[0], axisB[1] - axisA[1], 0).normalize();
+      const radial = new THREE.Vector3(-axis.y, axis.x, 0);
+      const steps = Math.max(4, Math.ceil(degrees / 4));
+      const positions = [];
+      const indices = [];
+      for (let edge = 0; edge < profile.length; edge++) {
+        const p1 = new THREE.Vector3(profile[edge][0], profile[edge][1], 0);
+        const p2 = new THREE.Vector3(profile[(edge + 1) % profile.length][0], profile[(edge + 1) % profile.length][1], 0);
+        const d1 = p1.clone().sub(origin), d2 = p2.clone().sub(origin);
+        const u1 = d1.dot(axis), u2 = d2.dot(axis);
+        const r1 = d1.dot(radial), r2 = d2.dot(radial);
+        if (Math.abs(r1) + Math.abs(r2) < 1e-5) continue;
+        const start = positions.length / 3;
+        for (let s = 0; s <= steps; s++) {
+          const theta = (degrees * Math.PI / 180) * s / steps;
+          const cs = Math.cos(theta), sn = Math.sin(theta);
+          for (const [u, r] of [[u1,r1],[u2,r2]]) {
+            const point = origin.clone().addScaledVector(axis, u)
+              .addScaledVector(radial, r * cs).add(new THREE.Vector3(0,0,r * sn));
+            positions.push(point.x, point.y, point.z);
+          }
+        }
+        for (let s = 0; s < steps; s++) {
+          const i = start + s * 2;
+          indices.push(i, i + 1, i + 3, i, i + 3, i + 2);
+        }
+      }
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geom.setIndex(indices);
+      geom.computeVertexNormals();
+      const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({
+        color: 0x79c6a5, roughness: .45, metalness: .03,
+        transparent: true, opacity: surfaceOpacity, side: THREE.DoubleSide, depthWrite: false
+      }));
+      mesh.renderOrder = 1;
+      solidGroup.add(mesh);
+      const edgeLines = new THREE.LineSegments(new THREE.EdgesGeometry(geom, 20),
+        new THREE.LineBasicMaterial({ color: 0xc3d1cb, transparent: true, opacity: .75 }));
+      edgeLines.userData.edges = true; solidGroup.add(edgeLines);
+      const full = degrees === 360;
+      if (degrees > 0 && !full) {
+        const triangulated = THREE.ShapeUtils.triangulateShape(
+          profile.map((p) => new THREE.Vector2(p[0], p[1])), []
+        );
+        for (const end of [false, true]) {
+          const theta = end ? degrees * Math.PI / 180 : 0;
+          const capPositions = [];
+          const capIndices = [];
+          for (const p of profile) {
+            const d = new THREE.Vector3(p[0] - axisA[0], p[1] - axisA[1], 0);
+            const u = d.dot(axis), r = d.dot(radial);
+            const point = origin.clone().addScaledVector(axis, u)
+              .addScaledVector(radial, r * Math.cos(theta))
+              .add(new THREE.Vector3(0, 0, r * Math.sin(theta)));
+            capPositions.push(point.x, point.y, point.z);
+          }
+          triangulated.forEach((face) => {
+            const ordered = end ? face : [...face].reverse();
+            capIndices.push(...ordered);
+          });
+          const capGeometry = new THREE.BufferGeometry();
+          capGeometry.setAttribute("position", new THREE.Float32BufferAttribute(capPositions, 3));
+          capGeometry.setIndex(capIndices);
+          capGeometry.computeVertexNormals();
+          const cap = new THREE.Mesh(capGeometry, mesh.material);
+          cap.renderOrder = 1;
+          solidGroup.add(cap);
+        }
+      }
+      const volume = signedMeshVolume(solidGroup);
+      const area = meshArea(solidGroup);
+      const axial = profile.map((p) => new THREE.Vector3(p[0] - axisA[0], p[1] - axisA[1], 0).dot(axis));
+      const minU = Math.min(...axial), maxU = Math.max(...axial);
+      const endRadii = [minU, maxU].map((u) => {
+        let radius = 0;
+        profile.forEach((p) => {
+          const d = new THREE.Vector3(p[0] - axisA[0], p[1] - axisA[1], 0);
+          if (Math.abs(d.dot(axis) - u) < 1e-5) radius = Math.max(radius, Math.abs(d.dot(radial)));
+        });
+        return radius;
+      });
+      const base = Math.PI * (degrees / 360) * Math.max(endRadii[0] ** 2, endRadii[1] ** 2);
+      solidInfo = { volume, base, area };
+      showStats(solidInfo);
+      labelVertices();
+      applyHiddenEdges();
+    }
+    function applyHiddenEdges() {
+      solidGroup.traverse((obj) => {
+        if (obj.userData.edges && obj.material) {
+          if (hiddenEdgesOn) {
+            obj.material = new THREE.LineDashedMaterial({ color: 0x9da6a2, transparent: true, opacity: .75, dashSize: .09, gapSize: .07 });
+            obj.computeLineDistances?.();
+          } else if (obj.material.isLineDashedMaterial) {
+            obj.material = new THREE.LineBasicMaterial({ color: 0xc3d1cb, transparent: true, opacity: .82 });
+          }
+        }
+      });
+    }
+
+    function worldFromPointer(event) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+    }
+    function intersectDrawingPlane(event) {
+      worldFromPointer(event);
+      const plane = new THREE.Plane(new THREE.Vector3(0,0,1), 0);
+      const p = raycaster.ray.intersectPlane(plane, new THREE.Vector3());
+      if (!p) return null;
+      return [Math.round(p.x * 2) / 2, Math.round(p.y * 2) / 2];
+    }
+    function pickGeometryPoint(event) {
+      worldFromPointer(event);
+      const clickable = labelGroup.children.length ? labelGroup.children : [];
+      const hits = raycaster.intersectObjects(clickable, true);
+      if (hits.length && Number.isInteger(hits[0].object.userData.vertexIndex)) {
+        return { index: hits[0].object.userData.vertexIndex, point: vertices[hits[0].object.userData.vertexIndex].clone() };
+      }
+      const hit = raycaster.intersectObjects(solidGroup.children, true).find((item) => item.object.isMesh);
+      return hit ? { index: -1, point: hit.point.clone() } : null;
+    }
+    function markPoint(p, color = 0xff5555) {
+      const marker = new THREE.Mesh(new THREE.SphereGeometry(.065, 12, 12),
+        new THREE.MeshBasicMaterial({ color, depthTest: false }));
+      marker.position.copy(p); marker.renderOrder = 10; overlayGroup.add(marker);
+    }
+    function drawSegment(a, b, color = 0xff5555, dashed = false) {
+      const material = dashed
+        ? new THREE.LineDashedMaterial({ color, dashSize: .13, gapSize: .09, depthTest: false })
+        : new THREE.LineBasicMaterial({ color, depthTest: false });
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]), material);
+      if (dashed) line.computeLineDistances();
+      line.renderOrder = 9; overlayGroup.add(line);
+    }
+    function clearToolMarks() { clearGroup(overlayGroup); }
+    function processToolPick(pick) {
+      picks.push(pick);
+      markPoint(pick.point, 0xff5555);
+      if (activeTool === "distance" && picks.length === 2) {
+        const [a,b] = picks;
+        drawSegment(a.point, b.point);
+        const length = a.point.distanceTo(b.point);
+        $("#toolReadout").textContent = `AB = ${fmt(length)} j`;
+        status(`Długość odcinka: ${fmt(length)} j`);
+        picks = [];
+      } else if (activeTool === "angle" && picks.length === 2) {
+        const [a,b] = picks;
+        const projection = new THREE.Vector3(b.point.x, b.point.y, a.point.z);
+        drawSegment(a.point, b.point, 0xff5555);
+        drawSegment(b.point, projection, 0x9bb7ff, true);
+        drawSegment(a.point, projection, 0x9bb7ff, true);
+        const vertical = Math.abs(b.point.z - a.point.z);
+        const horizontal = Math.hypot(b.point.x - a.point.x, b.point.y - a.point.y);
+        const angle = Math.atan2(vertical, horizontal) * 180 / Math.PI;
+        const hyp = a.point.distanceTo(b.point) || 1;
+        const sin = vertical / hyp, cos = horizontal / hyp, tan = horizontal ? vertical / horizontal : Infinity;
+        const read = `∠ = ${fmt(angle,1)}° · sin ${fmt(sin)} · cos ${fmt(cos)} · tg ${Number.isFinite(tan) ? fmt(tan) : "∞"}`;
+        $("#toolReadout").textContent = read;
+        status(read);
+        picks = [];
+      } else if (activeTool === "section" && picks.length === 3) {
+        const points = picks.map((p) => p.point);
+        const geom = faceGeometry(points);
+        const fill = new THREE.Mesh(geom, new THREE.MeshBasicMaterial({
+          color: 0xff5555, transparent: true, opacity: .36, side: THREE.DoubleSide, depthTest: false
+        }));
+        fill.renderOrder = 8; overlayGroup.add(fill);
+        for (let i = 0; i < 3; i++) drawSegment(points[i], points[(i+1)%3], 0xff5555);
+        $("#toolReadout").textContent = "Przekrój trójkątny";
+        status("Zaznaczono przekrój.");
+        picks = [];
+      }
+    }
+
+    renderer.domElement.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || event.target !== renderer.domElement) return;
+      if (activeTab === "rotate" && drawing) {
+        const point = intersectDrawingPlane(event);
+        if (point) {
+          profile.push(point);
+          profileClosed = false;
+          makeProfileDisplay();
+          status(`Punkt ${String.fromCharCode(64 + profile.length)} · siatka 0,5`);
+        }
+        return;
+      }
+      if (activeTab === "rotate" && profileClosed) {
+        worldFromPointer(event);
+        const hits = raycaster.intersectObjects(solidGroup.children, true);
+        if (hits.length) {
+          const p = hits[0].point;
+          let nearest = 0, best = Infinity;
+          profile.forEach((v, i) => {
+            const d = new THREE.Vector2(v[0],v[1]).distanceTo(new THREE.Vector2(p.x,p.y));
+            if (d < best) { best=d; nearest=i; }
+          });
+          const next = (nearest + 1) % profile.length;
+          axisEdge = [nearest, next];
+          buildRevolution(+$("#angleRange").value);
+          return;
+        }
+      }
+      if (activeTool !== "none" && activeTab === "tools") {
+        const pick = pickGeometryPoint(event);
+        if (pick) processToolPick(pick);
+      }
+    });
+
+    function useTool(tool) {
+      activeTool = tool;
+      picks = [];
+      clearToolMarks();
+      document.querySelectorAll(".tool-button").forEach((button) => button.classList.toggle("active", button.dataset.tool === tool));
+      $("#toolReadout").textContent = tool === "none" ? "Wybierz tryb, potem klikaj wierzchołki na bryle."
+        : tool === "distance" ? "Kliknij dwa wierzchołki." : tool === "section"
+        ? "Kliknij trzy punkty, aby wyznaczyć przekrój." : "Kliknij dwa punkty odcinka; rzut na płaszczyznę podstawy.";
+    }
+    function setTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll(".tab").forEach((button) => button.classList.toggle("active", button.dataset.tab === tab));
+      document.querySelectorAll(".section").forEach((section) => section.classList.toggle("active", section.id === `section-${tab}`));
+      if (tab === "rotate") {
+        drawing = false;
+        profile = presetProfile($("#profileType").value);
+        profileClosed = true;
+        axisEdge = [0,1];
+        makeProfileDisplay();
+      } else if (tab === "solids") buildSolid();
+      else if (tab === "tools") useTool(activeTool);
+    }
+    document.querySelectorAll(".tab").forEach((button) => button.addEventListener("click", () => setTab(button.dataset.tab)));
+    $("#solidType").addEventListener("change", buildSolid);
+    for (const id of ["aRange","bRange","hRange"]) {
+      $(`#${id}`).addEventListener("input", (event) => {
+        const target = id[0];
+        $(`#${target}Value`).textContent = Number(event.target.value).toFixed(1);
+        buildSolid();
+      });
+    }
+    $("#profileType").addEventListener("change", drawProfile);
+    $("#drawMode").addEventListener("click", () => {
+      setTab("rotate");
+      profile = []; profileClosed = false; drawing = true;
+      makeProfileDisplay();
+      status("Klikaj punkty na siatce. Snap: 0,5 j.");
+    });
+    $("#closeProfile").addEventListener("click", () => {
+      if (profile.length < 3) return status("Profil wymaga co najmniej 3 punktów.");
+      profileClosed = true; drawing = false; axisEdge = [0,1];
+      makeProfileDisplay();
+    });
+    $("#angleRange").addEventListener("input", (event) => {
+      $("#angleValue").textContent = `${event.target.value}°`;
+      if (profileClosed) buildRevolution(+event.target.value);
+    });
+    $("#axisButton").addEventListener("click", () => {
+      axisEdge = [0,1];
+      if (activeTab === "rotate" && profileClosed) buildRevolution(+$("#angleRange").value);
+      $("#axisButton").textContent = "↔ Oś A–B";
+    });
+    $("#playButton").addEventListener("click", () => {
+      if (animationFrame) {
+        cancelAnimationFrame(animationFrame); animationFrame = 0;
+        $("#playButton").textContent = "▶ Obróć";
+        return;
+      }
+      if (!profileClosed) return status("Najpierw zamknij profil.");
+      $("#playButton").textContent = "Ⅱ Pauza";
+      const started = performance.now();
+      const animate = (now) => {
+        if (!animationFrame) return;
+        const angle = Math.round(((now - started) / 22) % 361);
+        $("#angleRange").value = angle;
+        $("#angleValue").textContent = `${angle}°`;
+        buildRevolution(angle);
+        animationFrame = requestAnimationFrame(animate);
+      };
+      animationFrame = requestAnimationFrame(animate);
+    });
+    document.querySelectorAll(".tool-button").forEach((button) => button.addEventListener("click", () => useTool(button.dataset.tool)));
+    $("#hiddenEdges").addEventListener("change", (event) => { hiddenEdgesOn = event.target.checked; applyHiddenEdges(); });
+    $("#opacityRange").addEventListener("input", (event) => {
+      surfaceOpacity = +event.target.value / 100;
+      $("#opacityValue").textContent = `${event.target.value}%`;
+      solidGroup.traverse((obj) => {
+        if (obj.isMesh && obj.material?.transparent) obj.material.opacity = surfaceOpacity;
+      });
+    });
+    $("#labelsToggle").addEventListener("change", (event) => { labelGroup.visible = event.target.checked; });
+    $("#projectionButton").addEventListener("click", () => {
+      if (camera.isPerspectiveCamera) {
+        const next = new THREE.OrthographicCamera(-6,6,6,-6,.1,200);
+        next.position.copy(camera.position); next.up.copy(camera.up); next.quaternion.copy(camera.quaternion);
+        camera = next; camera.updateProjectionMatrix(); controls.object = camera;
+        $("#projectionButton").textContent = "Ortogr.";
+      } else {
+        const next = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, .1, 200);
+        next.position.copy(camera.position); next.up.copy(camera.up); next.quaternion.copy(camera.quaternion);
+        camera = next; camera.updateProjectionMatrix(); controls.object = camera;
+        $("#projectionButton").textContent = "Persp.";
+      }
+      controls.update();
+    });
+    document.querySelectorAll("[data-camera]").forEach((button) => button.addEventListener("click", () => {
+      const target = controls.target.clone();
+      const distance = Math.max(camera.position.distanceTo(target), 7);
+      if (button.dataset.camera === "top") {
+        camera.up.set(0,1,0); camera.position.set(target.x, target.y, target.z + distance);
+      } else if (button.dataset.camera === "front") {
+        camera.up.set(0,0,1); camera.position.set(target.x, target.y - distance, target.z);
+      } else {
+        camera.up.set(0,0,1); camera.position.set(8,-10,8); controls.target.set(0,0,1);
+      }
+      camera.lookAt(controls.target); controls.update();
+    }));
+    function togglePanel() {
+      const hidden = $("#panel").classList.toggle("hidden");
+      $("#panelToggle").style.display = hidden ? "block" : "none";
+    }
+    $("#panelShortcut").addEventListener("click", togglePanel);
+    $("#panelToggle").addEventListener("click", togglePanel);
+    addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && drawing) { drawing = false; }
+      if (event.key.toLowerCase() === "h") togglePanel();
+    });
+    addEventListener("resize", () => {
+      renderer.setSize(innerWidth, innerHeight);
+      if (camera.isPerspectiveCamera) camera.aspect = innerWidth / innerHeight;
+      else {
+        const aspect = innerWidth / innerHeight;
+        camera.left = -6 * aspect / (16/9); camera.right = 6 * aspect / (16/9);
+        camera.top = 6; camera.bottom = -6;
+      }
+      camera.updateProjectionMatrix();
+    });
+
+    function render() {
+      requestAnimationFrame(render);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    buildSolid();
+    render();
+  </script>
+</body>
+</html>
