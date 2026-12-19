@@ -72,6 +72,7 @@
     .panel-title span { color: var(--muted); font-size: 10px; font-weight: 400; letter-spacing: .04em; }
     .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding-top: 12px; }
     .tab { height: 28px; padding: 0 2px; border-color: transparent; background: transparent; color: #999da4; font-size: 10px; }
+    .tab[data-tab="drive"] { grid-column: span 4; }
     .tab.active { color: var(--accent); background: rgba(255,255,255,.1); }
     .panel-body { padding: 14px; }
     .field { margin-bottom: 15px; }
@@ -107,6 +108,41 @@
       opacity: 0; transition: opacity .2s; pointer-events: none;
     }
     .status.show { opacity: 1; }
+    #driveHud {
+      position: fixed; left: 50%; bottom: 18px; z-index: 3; display: none;
+      align-items: end; gap: 16px; transform: translateX(-50%); pointer-events: none;
+    }
+    body.driving #driveHud { display: flex; }
+    body.driving .camera-actions, body.driving .stats { display: none; }
+    body.driving #panelShortcut { display: none; }
+    .drive-hint {
+      max-width: 190px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px;
+      background: rgba(20,22,25,.75); color: #d3d7dc; font-size: 10px; text-align: center;
+      backdrop-filter: blur(12px);
+    }
+    .drive-wheel {
+      position: relative; width: 110px; height: 110px; border: 1px solid rgba(255,255,255,.2);
+      border-radius: 50%; background: rgba(20,22,25,.76); backdrop-filter: blur(12px);
+      pointer-events: auto; touch-action: none;
+    }
+    .drive-wheel svg { width: 100%; height: 100%; transition: transform .08s linear; }
+    .drive-wheel button {
+      position: absolute; top: 0; bottom: 0; width: 50%; border: 0; border-radius: 50%;
+      background: transparent; touch-action: none;
+    }
+    .drive-wheel button:first-of-type { left: 0; }
+    .drive-wheel button:last-of-type { right: 0; }
+    .drive-wheel button:active { background: rgba(255,255,255,.1); }
+    .drive-pedals { display: grid; gap: 5px; pointer-events: auto; }
+    .drive-pedal {
+      display: flex; width: 68px; height: 50px; flex-direction: column; align-items: center; justify-content: center;
+      border-color: rgba(255,255,255,.2); background: rgba(20,22,25,.76); color: #d3d7dc;
+      font-size: 15px; line-height: 1.1; touch-action: none; backdrop-filter: blur(12px);
+    }
+    .drive-pedal small { font-size: 8px; letter-spacing: .06em; }
+    .drive-pedal:active { background: rgba(255,255,255,.18); }
+    #driveExit { position: fixed; top: 62px; right: 20px; z-index: 3; display: none; }
+    body.driving #driveExit { display: block; }
     #panelToggle { position: fixed; top: 62px; left: 16px; z-index: 5; display: none; }
     .section { display: none; }
     .section.active { display: block; }
@@ -119,6 +155,11 @@
       #panelToggle { top: 52px; left: 12px; }
       .stats { right: 12px; bottom: 12px; gap: 9px; padding: 7px 8px; }
       .status { bottom: 57px; max-width: 75vw; }
+      #driveHud { bottom: 10px; gap: 8px; }
+      .drive-hint { max-width: 38vw; padding: 6px; font-size: 9px; }
+      .drive-wheel { width: 88px; height: 88px; }
+      .drive-pedal { width: 58px; height: 41px; font-size: 13px; }
+      #driveExit { top: 52px; right: 12px; }
     }
   </style>
 </head>
@@ -146,6 +187,7 @@
         <button class="tab" data-tab="rotate">Obrót</button>
         <button class="tab" data-tab="tools">Narzędzia</button>
         <button class="tab" data-tab="view">Widok</button>
+        <button class="tab" data-tab="drive">Jazda</button>
       </nav>
     </div>
     <div class="panel-body">
@@ -228,7 +270,31 @@
         </div>
         <div class="divider"></div>
         <label class="toggle-line">Pokaż etykiety <input id="labelsToggle" class="switch" type="checkbox" checked></label>
+        <div class="divider"></div>
+        <label class="toggle-line">Dodaj światło punktowe <input id="pointLightToggle" class="switch" type="checkbox"></label>
+        <div id="pointLightControls" hidden>
+          <div class="field">
+            <div class="label-row"><label for="lightXRange">Pozycja X</label><span class="value" id="lightXValue">0.0</span></div>
+            <input id="lightXRange" type="range" min="-8" max="8" step=".5" value="0">
+          </div>
+          <div class="field">
+            <div class="label-row"><label for="lightYRange">Pozycja Y</label><span class="value" id="lightYValue">-3.0</span></div>
+            <input id="lightYRange" type="range" min="-8" max="8" step=".5" value="-3">
+          </div>
+          <div class="field">
+            <div class="label-row"><label for="lightZRange">Wysokość Z</label><span class="value" id="lightZValue">6.0</span></div>
+            <input id="lightZRange" type="range" min=".5" max="10" step=".5" value="6">
+          </div>
+          <div class="hint">Przesuń znacznik, aby zmienić kierunek cienia.</div>
+        </div>
         <div class="hint">Przeciągnij, aby obrócić · kółko, aby przybliżyć</div>
+      </section>
+      <section id="section-drive" class="section">
+        <div class="field">
+          <div class="label-row"><label>Jazda po bryle</label></div>
+          <div class="hint">W/S i A/D lub strzałki: jedź i skręcaj. Na telefonie przytrzymaj kierownicę lub pedały.</div>
+        </div>
+        <button id="driveExitPanel" class="control-button" style="width:100%">Zakończ jazdę</button>
       </section>
     </div>
   </aside>
@@ -239,6 +305,23 @@
     <span>Pc <b id="areaStat">—</b></span>
   </div>
   <div id="status" class="status"></div>
+  <div id="driveHud" aria-label="Sterowanie samochodem">
+    <div class="drive-hint">W / ↑ jedź · S / ↓ cofaj<br>A / ← i D / → skręcaj</div>
+    <div class="drive-wheel" aria-label="Kierownica: przytrzymaj lewą lub prawą stronę, aby skręcić">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="37" fill="none" stroke="#d3d7dc" stroke-width="7"/>
+        <path d="M17 43h66M50 44v34M50 50 29 28M50 50 71 28" fill="none" stroke="#d3d7dc" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="50" cy="50" r="7" fill="#e8ba83"/>
+      </svg>
+      <button type="button" data-steer="-1" aria-label="Skręć w lewo"></button>
+      <button type="button" data-steer="1" aria-label="Skręć w prawo"></button>
+    </div>
+    <div class="drive-pedals" aria-label="Pedały samochodu">
+      <button type="button" class="drive-pedal" data-drive="1" aria-label="Jedź do przodu">▲<small>JEDŹ</small></button>
+      <button type="button" class="drive-pedal" data-drive="-1" aria-label="Jedź do tyłu">▼<small>COFAJ</small></button>
+    </div>
+  </div>
+  <button id="driveExit" class="control-button">Zakończ jazdę</button>
 
   <script type="importmap">
     {
@@ -263,6 +346,8 @@
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     root.appendChild(renderer.domElement);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -276,11 +361,34 @@
     const fillLight = new THREE.DirectionalLight(0x9bdac3, .65);
     fillLight.position.set(6, 5, 3);
     scene.add(fillLight);
+    const pointLight = new THREE.PointLight(0xffd49a, 75, 0, 2);
+    pointLight.position.set(0, -3, 6);
+    pointLight.castShadow = true;
+    pointLight.shadow.mapSize.set(256, 256);
+    pointLight.shadow.camera.near = .1;
+    pointLight.shadow.camera.far = 40;
+    pointLight.shadow.camera.updateProjectionMatrix();
+    pointLight.shadow.bias = -.0005;
+    pointLight.shadow.normalBias = .025;
+    const lightMarker = new THREE.Mesh(
+      new THREE.SphereGeometry(.12, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffd27a, toneMapped: false })
+    );
+    pointLight.add(lightMarker);
+    pointLight.visible = false;
+    scene.add(pointLight);
 
     const grid = new THREE.GridHelper(16, 32, 0x41464a, 0x292c30);
     grid.rotation.x = Math.PI / 2;
     grid.position.z = -.02;
     scene.add(grid);
+    const shadowReceiver = new THREE.Mesh(
+      new THREE.PlaneGeometry(80, 80),
+      new THREE.ShadowMaterial({ opacity: .38 })
+    );
+    shadowReceiver.position.z = -.06;
+    shadowReceiver.receiveShadow = true;
+    scene.add(shadowReceiver);
     const axes = new THREE.AxesHelper(1.2);
     axes.position.set(-3.7, -3.7, 0);
     scene.add(axes);
@@ -309,6 +417,10 @@
     let vertices = [];
     let currentKind = "solid";
     let statusTimer;
+    let driveState = null;
+    const driveKeys = new Set();
+    const driveSteering = new Set();
+    const drivePedals = new Set();
 
     const $ = (selector) => document.querySelector(selector);
     const status = (text) => {
@@ -374,6 +486,8 @@
         const pts = face.map((i) => points[i]);
         const geom = faceGeometry(pts);
         const mesh = new THREE.Mesh(geom, faceMaterial);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
         mesh.renderOrder = 1;
         solidGroup.add(mesh);
         const edges = new THREE.EdgesGeometry(geom, 1);
@@ -613,6 +727,8 @@
         color: 0x79c6a5, roughness: .45, metalness: .03,
         transparent: true, opacity: surfaceOpacity, side: THREE.DoubleSide, depthWrite: false
       }));
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
       mesh.renderOrder = 1;
       solidGroup.add(mesh);
       const edgeLines = new THREE.LineSegments(new THREE.EdgesGeometry(geom, 20),
@@ -644,6 +760,8 @@
           capGeometry.setIndex(capIndices);
           capGeometry.computeVertexNormals();
           const cap = new THREE.Mesh(capGeometry, mesh.material);
+          cap.castShadow = true;
+          cap.receiveShadow = true;
           cap.renderOrder = 1;
           solidGroup.add(cap);
         }
@@ -677,6 +795,116 @@
           }
         }
       });
+    }
+
+    function enterDriving() {
+      if (currentKind !== "solid" && currentKind !== "revolve") {
+        status("Najpierw wybierz zamkniętą bryłę 3D.");
+        return false;
+      }
+      const meshes = solidGroup.children.filter((child) => child.isMesh);
+      if (!meshes.length) {
+        status("Nie znaleziono powierzchni do jazdy.");
+        return false;
+      }
+      solidGroup.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(solidGroup);
+      const center = bounds.getCenter(new THREE.Vector3());
+      raycaster.set(camera.position, center.clone().sub(camera.position).normalize());
+      const start = raycaster.intersectObjects(meshes, false)[0];
+      if (!start) {
+        status("Nie udało się znaleźć powierzchni bryły.");
+        return false;
+      }
+      const normal = start.face.normal.clone().transformDirection(start.object.matrixWorld);
+      if (normal.dot(start.point.clone().sub(center)) < 0) normal.negate();
+      let forward = new THREE.Vector3(0, 0, 1).projectOnPlane(normal);
+      if (forward.lengthSq() < .01) forward.set(0, 1, 0).projectOnPlane(normal);
+      forward.normalize();
+
+      driveState = {
+        savedCamera: camera,
+        savedTarget: controls.target.clone(),
+        savedControlsEnabled: controls.enabled,
+        savedLabelsVisible: labelGroup.visible,
+        savedGridVisible: grid.visible,
+        savedAxesVisible: axes.visible,
+        savedPanelHidden: $("#panel").classList.contains("hidden"),
+        meshes,
+        center,
+        position: start.point.clone().addScaledVector(normal, .08),
+        normal,
+        forward,
+        speed: 0,
+      };
+      camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, .02, 200);
+      camera.up.copy(normal);
+      camera.position.copy(driveState.position);
+      camera.lookAt(driveState.position.clone().add(forward));
+      controls.object = camera;
+      controls.enabled = false;
+      driveKeys.clear();
+      driveSteering.clear();
+      drivePedals.clear();
+      labelGroup.visible = false;
+      grid.visible = false;
+      axes.visible = false;
+      $("#panel").classList.add("hidden");
+      $("#panelToggle").style.display = "block";
+      document.body.classList.add("driving");
+      return true;
+    }
+
+    function exitDriving() {
+      if (!driveState) return;
+      camera = driveState.savedCamera;
+      controls.object = camera;
+      controls.target.copy(driveState.savedTarget);
+      controls.enabled = driveState.savedControlsEnabled;
+      labelGroup.visible = driveState.savedLabelsVisible;
+      grid.visible = driveState.savedGridVisible;
+      axes.visible = driveState.savedAxesVisible;
+      $("#panel").classList.toggle("hidden", driveState.savedPanelHidden);
+      $("#panelToggle").style.display = driveState.savedPanelHidden ? "block" : "none";
+      controls.update();
+      driveState = null;
+      driveKeys.clear();
+      driveSteering.clear();
+      drivePedals.clear();
+      document.body.classList.remove("driving");
+    }
+
+    function updateDriving(delta) {
+      if (!driveState) return;
+      const forwardInput = driveKeys.has("w") || driveKeys.has("arrowup") || drivePedals.has(1);
+      const reverseInput = driveKeys.has("s") || driveKeys.has("arrowdown") || drivePedals.has(-1);
+      driveState.speed = (Number(forwardInput) - Number(reverseInput)) * 2.8;
+      const steer = Number(driveKeys.has("d") || driveKeys.has("arrowright") || driveSteering.has(1))
+        - Number(driveKeys.has("a") || driveKeys.has("arrowleft") || driveSteering.has(-1));
+      driveState.forward.applyAxisAngle(driveState.normal, steer * 1.65 * delta * Math.sign(driveState.speed || 1));
+
+      if (driveState.speed !== 0) {
+        const candidate = driveState.position.clone().addScaledVector(driveState.forward, driveState.speed * delta);
+        const origin = candidate.clone().addScaledVector(driveState.normal, .12);
+        raycaster.set(origin, driveState.center.clone().sub(origin).normalize());
+        const hit = raycaster.intersectObjects(driveState.meshes, false)[0];
+        if (hit) {
+          const nextNormal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+          if (nextNormal.dot(hit.point.clone().sub(driveState.center)) < 0) nextNormal.negate();
+          driveState.forward.projectOnPlane(nextNormal);
+          if (driveState.forward.lengthSq() < .01) {
+            driveState.forward.set(0, 0, 1).projectOnPlane(nextNormal);
+            if (driveState.forward.lengthSq() < .01) driveState.forward.set(0, 1, 0).projectOnPlane(nextNormal);
+          }
+          driveState.forward.normalize();
+          driveState.normal.copy(nextNormal);
+          driveState.position.copy(hit.point).addScaledVector(nextNormal, .08);
+        }
+      }
+      camera.up.copy(driveState.normal);
+      camera.position.copy(driveState.position);
+      camera.lookAt(driveState.position.clone().add(driveState.forward));
+      $(".drive-wheel svg").style.transform = `rotate(${steer * 18}deg)`;
     }
 
     function worldFromPointer(event) {
@@ -799,6 +1027,9 @@
         ? "Kliknij trzy punkty, aby wyznaczyć przekrój." : "Kliknij dwa punkty odcinka; rzut na płaszczyznę podstawy.";
     }
     function setTab(tab) {
+      if (tab === "drive") {
+        if (!driveState && !enterDriving()) return;
+      } else if (driveState) exitDriving();
       activeTab = tab;
       document.querySelectorAll(".tab").forEach((button) => button.classList.toggle("active", button.dataset.tab === tab));
       document.querySelectorAll(".section").forEach((section) => section.classList.toggle("active", section.id === `section-${tab}`));
@@ -812,6 +1043,28 @@
       else if (tab === "tools") useTool(activeTool);
     }
     document.querySelectorAll(".tab").forEach((button) => button.addEventListener("click", () => setTab(button.dataset.tab)));
+    $("#driveExit").addEventListener("click", () => setTab("solids"));
+    $("#driveExitPanel").addEventListener("click", () => setTab("solids"));
+    document.querySelectorAll("[data-steer]").forEach((button) => {
+      button.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        button.setPointerCapture(event.pointerId);
+        driveSteering.add(Number(button.dataset.steer));
+      });
+      for (const eventName of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        button.addEventListener(eventName, () => driveSteering.delete(Number(button.dataset.steer)));
+      }
+    });
+    document.querySelectorAll("[data-drive]").forEach((button) => {
+      button.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        button.setPointerCapture(event.pointerId);
+        drivePedals.add(Number(button.dataset.drive));
+      });
+      for (const eventName of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        button.addEventListener(eventName, () => drivePedals.delete(Number(button.dataset.drive)));
+      }
+    });
     $("#solidType").addEventListener("change", buildSolid);
     for (const id of ["aRange","bRange","hRange"]) {
       $(`#${id}`).addEventListener("input", (event) => {
@@ -870,6 +1123,20 @@
       });
     });
     $("#labelsToggle").addEventListener("change", (event) => { labelGroup.visible = event.target.checked; });
+    $("#pointLightToggle").addEventListener("change", (event) => {
+      pointLight.visible = event.target.checked;
+      $("#pointLightControls").hidden = !event.target.checked;
+    });
+    for (const axis of ["X", "Y", "Z"]) {
+      $(`#light${axis}Range`).addEventListener("input", () => {
+        $(`#light${axis}Value`).textContent = Number($(`#light${axis}Range`).value).toFixed(1);
+        pointLight.position.set(
+          +$("#lightXRange").value,
+          +$("#lightYRange").value,
+          +$("#lightZRange").value
+        );
+      });
+    }
     $("#projectionButton").addEventListener("click", () => {
       if (camera.isPerspectiveCamera) {
         const next = new THREE.OrthographicCamera(-6,6,6,-6,.1,200);
@@ -903,9 +1170,18 @@
     $("#panelShortcut").addEventListener("click", togglePanel);
     $("#panelToggle").addEventListener("click", togglePanel);
     addEventListener("keydown", (event) => {
+      const key = event.key.toLowerCase();
+      if (driveState && ["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)) {
+        driveKeys.add(key);
+        event.preventDefault();
+        return;
+      }
+      if (event.key === "Escape" && driveState) { setTab("solids"); return; }
       if (event.key === "Escape" && drawing) { drawing = false; }
       if (event.key.toLowerCase() === "h") togglePanel();
     });
+    addEventListener("keyup", (event) => driveKeys.delete(event.key.toLowerCase()));
+    addEventListener("blur", () => { driveKeys.clear(); driveSteering.clear(); drivePedals.clear(); });
     addEventListener("resize", () => {
       renderer.setSize(innerWidth, innerHeight);
       if (camera.isPerspectiveCamera) camera.aspect = innerWidth / innerHeight;
@@ -917,9 +1193,12 @@
       camera.updateProjectionMatrix();
     });
 
-    function render() {
+    let previousFrameTime = 0;
+    function render(now = 0) {
       requestAnimationFrame(render);
-      controls.update();
+      if (driveState) updateDriving(Math.min((now - previousFrameTime) / 1000, .05));
+      else controls.update();
+      previousFrameTime = now;
       renderer.render(scene, camera);
     }
     buildSolid();
