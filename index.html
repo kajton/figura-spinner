@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111214">
   <title>jak tam chłopie</title>
+  <link rel="icon" type="image/png" href="assets/drive-icon.png">
   <style>
     :root {
       color-scheme: dark;
@@ -141,6 +142,20 @@
     }
     .drive-pedal small { font-size: 8px; letter-spacing: .06em; }
     .drive-pedal:active { background: rgba(255,255,255,.18); }
+    #driveNotice {
+      position: fixed; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center;
+      padding: 24px; background: rgba(8,9,11,.84); backdrop-filter: blur(5px); pointer-events: none;
+    }
+    #driveNotice.visible { display: flex; }
+    .drive-notice-content { display: flex; max-height: 100%; flex-direction: column; align-items: center; gap: 20px; text-align: center; }
+    .drive-notice-content h1 {
+      margin: 0; color: #f2f3f5; font-size: clamp(28px, 6vw, 58px); font-weight: 800;
+      line-height: 1.04; letter-spacing: .03em; text-shadow: 0 4px 24px rgba(0,0,0,.65);
+    }
+    .drive-notice-content img {
+      display: block; width: min(320px, 68vw); max-height: 48vh; object-fit: contain;
+      border: 1px solid rgba(255,255,255,.2); border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.5);
+    }
     #driveExit { position: fixed; top: 62px; right: 20px; z-index: 3; display: none; }
     body.driving #driveExit { display: block; }
     #panelToggle { position: fixed; top: 62px; left: 16px; z-index: 5; display: none; }
@@ -159,6 +174,8 @@
       .drive-hint { max-width: 38vw; padding: 6px; font-size: 9px; }
       .drive-wheel { width: 88px; height: 88px; }
       .drive-pedal { width: 58px; height: 41px; font-size: 13px; }
+      .drive-notice-content { gap: 14px; }
+      .drive-notice-content img { width: min(280px, 72vw); max-height: 44vh; }
       #driveExit { top: 52px; right: 12px; }
     }
   </style>
@@ -322,6 +339,12 @@
     </div>
   </div>
   <button id="driveExit" class="control-button">Zakończ jazdę</button>
+  <div id="driveNotice" aria-hidden="true" aria-live="assertive">
+    <div class="drive-notice-content">
+      <h1>PROTOTYP JAZDY,<br>JESZCZE NIE DZIAŁA</h1>
+      <img src="assets/drive-prototype.png" alt="Zdjęcie dodane do planszy trybu jazdy">
+    </div>
+  </div>
 
   <script type="importmap">
     {
@@ -418,6 +441,7 @@
     let currentKind = "solid";
     let statusTimer;
     let driveState = null;
+    let driveNoticeFrame = 0;
     const driveKeys = new Set();
     const driveSteering = new Set();
     const drivePedals = new Set();
@@ -797,6 +821,31 @@
       });
     }
 
+    function hideDriveNotice() {
+      const notice = $("#driveNotice");
+      notice.classList.remove("visible");
+      notice.setAttribute("aria-hidden", "true");
+      if (driveNoticeFrame) {
+        cancelAnimationFrame(driveNoticeFrame);
+        driveNoticeFrame = 0;
+      }
+      document.removeEventListener("pointerdown", dismissDriveNotice);
+    }
+
+    function dismissDriveNotice() {
+      hideDriveNotice();
+    }
+
+    function showDriveNotice() {
+      const notice = $("#driveNotice");
+      notice.classList.add("visible");
+      notice.setAttribute("aria-hidden", "false");
+      driveNoticeFrame = requestAnimationFrame(() => {
+        driveNoticeFrame = 0;
+        if (driveState) document.addEventListener("pointerdown", dismissDriveNotice, { once: true });
+      });
+    }
+
     function enterDriving() {
       if (currentKind !== "solid" && currentKind !== "revolve") {
         status("Najpierw wybierz zamkniętą bryłę 3D.");
@@ -852,11 +901,13 @@
       $("#panel").classList.add("hidden");
       $("#panelToggle").style.display = "block";
       document.body.classList.add("driving");
+      showDriveNotice();
       return true;
     }
 
     function exitDriving() {
       if (!driveState) return;
+      hideDriveNotice();
       camera = driveState.savedCamera;
       controls.object = camera;
       controls.target.copy(driveState.savedTarget);
